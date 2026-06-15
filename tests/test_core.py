@@ -54,5 +54,18 @@ class TestCountdown(unittest.TestCase):
         self.assertEqual(core.format_countdown("garbage", self.now), "?")
 
 
+class TestFormatting(unittest.TestCase):
+    def test_compact(self):
+        self.assertEqual(core.format_compact(0), "0")
+        self.assertEqual(core.format_compact(999), "999")
+        self.assertEqual(core.format_compact(1500), "1.5k")
+        self.assertEqual(core.format_compact(4_200_000), "4.2M")
+
+    def test_short_model(self):
+        self.assertEqual(core.short_model("claude-opus-4-8"), "opus-4-8")
+        self.assertEqual(core.short_model("claude-haiku-4-5-20251001"), "haiku-4-5")
+        self.assertEqual(core.short_model("custom"), "custom")
+
+
 if __name__ == "__main__":
     unittest.main()

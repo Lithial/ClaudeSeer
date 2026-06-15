@@ -81,3 +81,20 @@ def format_countdown(resets_at: str, now: datetime) -> str:
     if hours > 0:
         return f"{hours}h{mins:02d}m"
     return f"{mins}m"
+
+
+def format_compact(n: int) -> str:
+    n = int(n)
+    if n >= 1_000_000:
+        return f"{n / 1_000_000:.1f}M"
+    if n >= 1_000:
+        return f"{n / 1_000:.1f}k"
+    return str(n)
+
+
+def short_model(model: str) -> str:
+    s = model[len("claude-"):] if model.startswith("claude-") else model
+    head, _, tail = s.rpartition("-")
+    if head and tail.isdigit() and len(tail) == 8:  # strip trailing -YYYYMMDD
+        s = head
+    return s
