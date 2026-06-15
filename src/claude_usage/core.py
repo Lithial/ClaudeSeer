@@ -87,6 +87,8 @@ def format_countdown(resets_at: str, now: datetime) -> str:
 
 def format_compact(n: int) -> str:
     n = int(n)
+    if n >= 1_000_000_000:
+        return f"{n / 1_000_000_000:.1f}B"
     if n >= 1_000_000:
         return f"{n / 1_000_000:.1f}M"
     if n >= 1_000:

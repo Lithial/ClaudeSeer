@@ -60,6 +60,8 @@ class TestFormatting(unittest.TestCase):
         self.assertEqual(core.format_compact(999), "999")
         self.assertEqual(core.format_compact(1500), "1.5k")
         self.assertEqual(core.format_compact(4_200_000), "4.2M")
+        self.assertEqual(core.format_compact(1_500_000_000), "1.5B")
+        self.assertEqual(core.format_compact(2_980_600_000), "3.0B")
 
     def test_short_model(self):
         self.assertEqual(core.short_model("claude-opus-4-8"), "opus-4-8")

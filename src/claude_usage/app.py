@@ -18,13 +18,15 @@ def _maybe_fetch(cache: dict, now_ts: float):
     fresh_enough = not core.is_stale(fetched_at, now_ts) and data is not None
     in_backoff = now_ts < backoff_until
     if fresh_enough or in_backoff:
-        status = "ok" if data is not None else ("loading" if fetched_at == 0 else "no_token")
         return data, ("ok" if data is not None else "loading"), core.is_stale(fetched_at, now_ts), fetched_at, cache
 
     token = io.read_oauth_token()
     if token is None:
         # no creds at all and nothing cached -> not logged in
         return data, ("ok" if data is not None else "no_token"), True, fetched_at, cache
+    if core.is_token_expired(token.expires_at, now_ts * 1000):
+        # token expired; Claude Code refreshes it while running — degrade until then
+        return data, ("ok" if data is not None else "loading"), True, fetched_at, cache
 
     try:
         fresh = io.fetch_usage(token.access_token, io.claude_code_version())
@@ -32,7 +34,7 @@ def _maybe_fetch(cache: dict, now_ts: float):
         step = min(backoff_step, len(core.BACKOFF_SCHEDULE) - 1)
         delay = core.BACKOFF_SCHEDULE[step]
         cache["backoff_until"] = now_ts + delay
-        cache["backoff_step"] = step + 1
+        cache["backoff_step"] = min(step + 1, len(core.BACKOFF_SCHEDULE) - 1)
         io.save_api_cache(cache)
         return data, ("ok" if data is not None else "loading"), True, fetched_at, cache
     except (io.AuthError, io.NetworkError):

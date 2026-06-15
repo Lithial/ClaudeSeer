@@ -1,4 +1,4 @@
-import sys, json, time, tempfile, unittest
+import sys, json, time, tempfile, unittest, urllib.error, urllib.request
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
@@ -57,3 +57,68 @@ class TestComputeBurn(unittest.TestCase):
         found = cio.discover_transcripts(time.time() - 7 * 86400, base=self.dir)
         self.assertIn(new, found)
         self.assertNotIn(old, found)
+
+class _Resp:
+    def __init__(self, body):
+        self._b = body
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        return False
+
+    def read(self):
+        return self._b
+
+
+def _raise_http(code):
+    def fake(req, timeout=None):
+        raise urllib.error.HTTPError(req.full_url, code, "err", {}, None)
+    return fake
+
+
+class TestFetchUsage(unittest.TestCase):
+    def _patch_urlopen(self, fn):
+        saved = urllib.request.urlopen
+        urllib.request.urlopen = fn
+        self.addCleanup(lambda: setattr(urllib.request, "urlopen", saved))
+
+    def test_sends_required_headers_and_parses_body(self):
+        captured = {}
+
+        def fake(req, timeout=None):
+            captured["url"] = req.full_url
+            captured["headers"] = {k.lower(): v for k, v in req.headers.items()}
+            return _Resp(b'{"five_hour": {"utilization": 1.0}}')
+
+        self._patch_urlopen(fake)
+        out = cio.fetch_usage("ACCESS", "9.9")
+        self.assertEqual(out, {"five_hour": {"utilization": 1.0}})
+        self.assertEqual(captured["url"], cio.OAUTH_USAGE_URL)
+        h = captured["headers"]
+        self.assertEqual(h["authorization"], "Bearer ACCESS")
+        self.assertEqual(h["anthropic-beta"], "oauth-2025-04-20")
+        self.assertEqual(h["user-agent"], "claude-code/9.9")  # mandatory; wrong UA -> 429 bucket
+
+    def test_401_maps_to_auth_error(self):
+        self._patch_urlopen(_raise_http(401))
+        with self.assertRaises(cio.AuthError):
+            cio.fetch_usage("x", "9")
+
+    def test_429_maps_to_rate_limited(self):
+        self._patch_urlopen(_raise_http(429))
+        with self.assertRaises(cio.RateLimited):
+            cio.fetch_usage("x", "9")
+
+    def test_other_http_maps_to_network_error(self):
+        self._patch_urlopen(_raise_http(500))
+        with self.assertRaises(cio.NetworkError):
+            cio.fetch_usage("x", "9")
+
+    def test_urlerror_maps_to_network_error(self):
+        def fake(req, timeout=None):
+            raise urllib.error.URLError("down")
+        self._patch_urlopen(fake)
+        with self.assertRaises(cio.NetworkError):
+            cio.fetch_usage("x", "9")
