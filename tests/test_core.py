@@ -184,5 +184,29 @@ class TestCacheTiming(unittest.TestCase):
         self.assertEqual(core.next_poll_in(fetched_at=1000, now_ts=1100, ttl=180, backoff_until=1500), 400)
 
 
+class TestBuildBar(unittest.TestCase):
+    API = {"five_hour": {"utilization": 33.0, "resets_at": "x"},
+           "seven_day": {"utilization": 13.0, "resets_at": "x"}}
+
+    def test_ok_uses_hotter_window_color(self):
+        self.assertEqual(core.build_bar(self.API, "ok", stale=False),
+                         "◔ 5h 33% · 7d 13% | color=green")
+
+    def test_crit_when_either_window_hot(self):
+        api = {"five_hour": {"utilization": 90.0}, "seven_day": {"utilization": 5.0}}
+        self.assertEqual(core.build_bar(api, "ok", stale=False),
+                         "◔ 5h 90% · 7d 5% | color=red")
+
+    def test_stale_marker(self):
+        self.assertEqual(core.build_bar(self.API, "ok", stale=True),
+                         "◔ 5h 33% · 7d 13% ⚠︎ | color=green")
+
+    def test_no_token(self):
+        self.assertEqual(core.build_bar(None, "no_token", stale=False), "◔ — | color=gray")
+
+    def test_loading(self):
+        self.assertEqual(core.build_bar(None, "loading", stale=False), "◔ … | color=gray")
+
+
 if __name__ == "__main__":
     unittest.main()

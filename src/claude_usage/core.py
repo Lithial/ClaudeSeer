@@ -239,3 +239,15 @@ def is_stale(fetched_at: float, now_ts: float, ttl: int = API_TTL) -> bool:
 def next_poll_in(fetched_at: float, now_ts: float, ttl: int = API_TTL, backoff_until: float = 0.0) -> int:
     target = max(fetched_at + ttl, backoff_until)
     return max(0, int(round(target - now_ts)))
+
+
+def build_bar(api: Optional[dict], status: str, stale: bool) -> str:
+    if status == "no_token":
+        return "◔ — | color=gray"
+    if status == "loading" or api is None:
+        return "◔ … | color=gray"
+    five = api["five_hour"]["utilization"]
+    seven = api["seven_day"]["utilization"]
+    color = color_for(severity(max(five, seven)))
+    mark = " ⚠︎" if stale else ""
+    return f"◔ 5h {five:.0f}% · 7d {seven:.0f}%{mark} | color={color}"
