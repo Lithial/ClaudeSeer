@@ -1,0 +1,18 @@
+"""Pure logic for the Claude Code usage menu bar. No IO."""
+from __future__ import annotations
+
+# ---- Config ----
+WARN = 50.0          # utilization % -> amber
+CRIT = 80.0          # utilization % -> red
+API_TTL = 180        # seconds between live endpoint calls
+BACKOFF_SCHEDULE = [180, 360, 720, 900]  # seconds, on repeated 429s (last = cap)
+SHOW_COST = True
+BURN_WINDOW_DAYS = 7
+CLAUDE_USAGE_URL = "https://claude.ai/settings/usage"  # dropdown link; confirm if it changes
+
+_TOKEN_KEYS = ("in", "out", "cache_w", "cache_r")
+
+
+def total_tokens(u: dict) -> int:
+    """Sum a normalized usage dict (keys: in, out, cache_w, cache_r)."""
+    return sum(int(u.get(k, 0) or 0) for k in _TOKEN_KEYS)
