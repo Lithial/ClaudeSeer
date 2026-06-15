@@ -100,5 +100,51 @@ class TestParseUsageLine(unittest.TestCase):
         self.assertEqual(dates[0], core.today_str(now))
 
 
+class TestAggregateBurn(unittest.TestCase):
+    def setUp(self):
+        # two files; one session crosses midnight (06-08 -> 06-09)
+        self.per_file = {
+            "a.jsonl": {
+                "2026-06-09": {"claude-opus-4-8": {"in": 10, "out": 20, "cache_w": 0, "cache_r": 100}},
+                "2026-06-08": {"claude-opus-4-8": {"in": 5, "out": 5, "cache_w": 0, "cache_r": 0}},
+            },
+            "b.jsonl": {
+                "2026-06-09": {"claude-sonnet-4-6": {"in": 1, "out": 2, "cache_w": 0, "cache_r": 7}},
+            },
+        }
+        self.today = "2026-06-09"
+        self.window = ["2026-06-09", "2026-06-08", "2026-06-07", "2026-06-06",
+                       "2026-06-05", "2026-06-04", "2026-06-03"]
+
+    def test_today_and_week_totals(self):
+        r = core.aggregate_burn(self.per_file, self.today, self.window)
+        self.assertEqual(r["today_total"], 130 + 10)   # opus 130 + sonnet 10
+        self.assertEqual(r["week_total"], 140 + 10)     # + 06-08 opus 10
+
+    def test_top_model_by_week_tokens(self):
+        r = core.aggregate_burn(self.per_file, self.today, self.window)
+        self.assertEqual(core.top_model(r["week_by_model"]), ("claude-opus-4-8", 140))
+
+    def test_excludes_dates_outside_window(self):
+        r = core.aggregate_burn(self.per_file, "2026-06-09", ["2026-06-09"])
+        self.assertEqual(r["week_total"], 140)  # only 06-09 counted
+
+    def test_top_model_empty(self):
+        self.assertIsNone(core.top_model({}))
+
+
+class TestCost(unittest.TestCase):
+    def test_price_for_matches_family(self):
+        self.assertEqual(core.price_for("claude-opus-4-8"), core.PRICES["opus"])
+        self.assertEqual(core.price_for("claude-sonnet-4-6"), core.PRICES["sonnet"])
+        self.assertEqual(core.price_for("claude-haiku-4-5-20251001"), core.PRICES["haiku"])
+        self.assertEqual(core.price_for("mystery"), core.DEFAULT_PRICE)
+
+    def test_estimate_cost(self):
+        bmt = {"claude-opus-4-8": {"in": 1_000_000, "out": 0, "cache_w": 0, "cache_r": 0}}
+        pin = core.PRICES["opus"][0]
+        self.assertAlmostEqual(core.estimate_cost(bmt), pin)
+
+
 if __name__ == "__main__":
     unittest.main()

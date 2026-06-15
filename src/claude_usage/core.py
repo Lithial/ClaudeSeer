@@ -133,3 +133,72 @@ def window_dates(now: datetime, days: int = BURN_WINDOW_DAYS) -> list:
 
 def today_str(now: datetime) -> str:
     return now.astimezone().strftime("%Y-%m-%d")
+
+
+# USD per 1M tokens: (input, output, cache_write, cache_read).
+# Approximate Anthropic list prices (cache_write = 1.25x input, cache_read = 0.1x input).
+# Update against current published pricing; cost is shown as an estimate only.
+PRICES = {
+    "opus":   (15.0, 75.0, 18.75, 1.50),
+    "sonnet": (3.0, 15.0, 3.75, 0.30),
+    "haiku":  (1.0, 5.0, 1.25, 0.10),
+}
+DEFAULT_PRICE = PRICES["opus"]
+
+
+def _add(acc: dict, model: str, u: dict) -> None:
+    cur = acc.setdefault(model, {"in": 0, "out": 0, "cache_w": 0, "cache_r": 0})
+    for k in _TOKEN_KEYS:
+        cur[k] += u[k]
+
+
+def aggregate_burn(per_file_daily: dict, today: str, window) -> dict:
+    """Collapse {path: {date: {model: usage}}} into today/week totals + per-model breakdowns."""
+    window = set(window)
+    today_total = week_total = 0
+    today_bmt: dict = {}
+    week_bmt: dict = {}
+    week_by_model: dict = {}
+    for daily in per_file_daily.values():
+        for date, by_model in daily.items():
+            is_today, is_week = (date == today), (date in window)
+            if not (is_today or is_week):
+                continue
+            for model, u in by_model.items():
+                t = total_tokens(u)
+                if is_today:
+                    today_total += t
+                    _add(today_bmt, model, u)
+                if is_week:
+                    week_total += t
+                    week_by_model[model] = week_by_model.get(model, 0) + t
+                    _add(week_bmt, model, u)
+    return {
+        "today_total": today_total,
+        "week_total": week_total,
+        "today_by_model_type": today_bmt,
+        "week_by_model_type": week_bmt,
+        "week_by_model": week_by_model,
+    }
+
+
+def price_for(model: str) -> tuple:
+    m = model.lower()
+    for key in ("opus", "sonnet", "haiku"):
+        if key in m:
+            return PRICES[key]
+    return DEFAULT_PRICE
+
+
+def estimate_cost(by_model_type: dict) -> float:
+    total = 0.0
+    for model, u in by_model_type.items():
+        pin, pout, pcw, pcr = price_for(model)
+        total += (u["in"] * pin + u["out"] * pout + u["cache_w"] * pcw + u["cache_r"] * pcr) / 1_000_000
+    return total
+
+
+def top_model(week_by_model: dict) -> Optional[tuple]:
+    if not week_by_model:
+        return None
+    return max(week_by_model.items(), key=lambda kv: kv[1])
