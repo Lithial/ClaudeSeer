@@ -208,5 +208,45 @@ class TestBuildBar(unittest.TestCase):
         self.assertEqual(core.build_bar(None, "loading", stale=False), "◔ … | color=gray")
 
 
+class TestBuildDropdown(unittest.TestCase):
+    def setUp(self):
+        self.now = datetime(2026, 4, 11, 5, 0, 0, tzinfo=timezone.utc)
+        self.api = {
+            "five_hour": {"utilization": 33.0, "resets_at": "2026-04-11T07:14:00+00:00"},
+            "seven_day": {"utilization": 13.0, "resets_at": "2026-04-17T08:00:00+00:00"},
+            "seven_day_sonnet": {"utilization": 1.0, "resets_at": "2026-04-16T03:00:00+00:00"},
+            "seven_day_opus": None,
+        }
+        self.burn = {"today_total": 4_200_000, "week_total": 21_800_000,
+                     "today_cost": 1.23, "week_cost": 12.34,
+                     "top_model": ("claude-opus-4-8", 3_100_000)}
+        self.meta = {"now": self.now, "footer": "Updated 12s ago · next poll 2m48s",
+                     "usage_url": "https://claude.ai/settings/usage", "api_note": "n/a"}
+
+    def test_full_dropdown(self):
+        lines = core.build_dropdown(self.api, self.burn, self.meta)
+        self.assertIn("5-hour window   33%   resets in 2h14m", lines)
+        self.assertIn("Weekly (all)    13%   resets in 6d03h", lines)
+        self.assertTrue(any("Weekly (Sonnet)" in l for l in lines))
+        self.assertFalse(any("Weekly (Opus)" in l for l in lines))  # null -> hidden
+        self.assertTrue(any("Today" in l and "4.2M tok" in l and "≈ $1.23" in l for l in lines))
+        self.assertTrue(any("Last 7 days" in l and "21.8M tok" in l and "≈ $12.34" in l for l in lines))
+        self.assertTrue(any("Top model" in l and "opus-4-8" in l for l in lines))
+        self.assertEqual(lines.count("---"), 2)
+        self.assertIn("↻ Refresh | refresh=true", lines)
+        self.assertIn("Open claude.ai usage | href=https://claude.ai/settings/usage", lines)
+
+    def test_cost_hidden_when_none(self):
+        burn = dict(self.burn, today_cost=None, week_cost=None)
+        lines = core.build_dropdown(self.api, burn, self.meta)
+        self.assertTrue(any("Today" in l for l in lines))
+        self.assertFalse(any("≈ $" in l for l in lines))
+
+    def test_no_api_shows_note(self):
+        lines = core.build_dropdown(None, self.burn, self.meta)
+        self.assertIn("n/a", lines)
+        self.assertFalse(any("5-hour window" in l for l in lines))
+
+
 if __name__ == "__main__":
     unittest.main()

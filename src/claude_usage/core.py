@@ -251,3 +251,38 @@ def build_bar(api: Optional[dict], status: str, stale: bool) -> str:
     color = color_for(severity(max(five, seven)))
     mark = " ⚠︎" if stale else ""
     return f"◔ 5h {five:.0f}% · 7d {seven:.0f}%{mark} | color={color}"
+
+
+def _cost_suffix(cost) -> str:
+    return f"   ≈ ${cost:.2f}" if cost is not None else ""
+
+
+def build_dropdown(api: Optional[dict], burn: dict, meta: dict) -> list:
+    now = meta["now"]
+    lines: list = []
+    if api is not None:
+        lines.append(f"5-hour window   {api['five_hour']['utilization']:.0f}%   "
+                     f"resets in {format_countdown(api['five_hour']['resets_at'], now)}")
+        lines.append(f"Weekly (all)    {api['seven_day']['utilization']:.0f}%   "
+                     f"resets in {format_countdown(api['seven_day']['resets_at'], now)}")
+        for key, label in (("seven_day_sonnet", "Weekly (Sonnet)"), ("seven_day_opus", "Weekly (Opus)")):
+            w = api.get(key)
+            if w:
+                lines.append(f"{label}  {w['utilization']:.0f}%   "
+                             f"resets in {format_countdown(w['resets_at'], now)}")
+    else:
+        lines.append(meta.get("api_note", "Usage unavailable"))
+
+    lines.append("---")
+    lines.append("Token burn (local logs)")
+    lines.append(f"  Today        {format_compact(burn['today_total'])} tok{_cost_suffix(burn.get('today_cost'))}")
+    lines.append(f"  Last 7 days  {format_compact(burn['week_total'])} tok{_cost_suffix(burn.get('week_cost'))}")
+    tm = burn.get("top_model")
+    if tm:
+        lines.append(f"  Top model    {short_model(tm[0])} {format_compact(tm[1])}")
+
+    lines.append("---")
+    lines.append(meta["footer"])
+    lines.append("↻ Refresh | refresh=true")
+    lines.append(f"Open claude.ai usage | href={meta['usage_url']}")
+    return lines
