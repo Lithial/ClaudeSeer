@@ -2,9 +2,11 @@
 from __future__ import annotations
 
 import enum
+import json
 import re
 from datetime import datetime, timezone, timedelta
 from typing import Optional
+from dataclasses import dataclass
 
 # ---- Config ----
 WARN = 50.0          # utilization % -> amber
@@ -202,3 +204,29 @@ def top_model(week_by_model: dict) -> Optional[tuple]:
     if not week_by_model:
         return None
     return max(week_by_model.items(), key=lambda kv: kv[1])
+
+
+@dataclass
+class Token:
+    access_token: str
+    expires_at: Optional[int]  # epoch milliseconds
+
+
+def parse_credentials(text: str) -> Optional[Token]:
+    try:
+        data = json.loads(text)
+    except (ValueError, TypeError):
+        return None
+    oauth = data.get("claudeAiOauth") if isinstance(data, dict) else None
+    if not isinstance(oauth, dict):
+        return None
+    access = oauth.get("accessToken")
+    if not access:
+        return None
+    return Token(access_token=access, expires_at=oauth.get("expiresAt"))
+
+
+def is_token_expired(expires_at, now_ms: float, buffer_ms: int = 60_000) -> bool:
+    if expires_at is None:
+        return True
+    return now_ms + buffer_ms >= float(expires_at)

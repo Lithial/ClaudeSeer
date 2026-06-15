@@ -146,5 +146,28 @@ class TestCost(unittest.TestCase):
         self.assertAlmostEqual(core.estimate_cost(bmt), pin)
 
 
+import json as _json
+
+
+class TestCredentials(unittest.TestCase):
+    def test_parse_valid(self):
+        text = _json.dumps({"claudeAiOauth": {"accessToken": "tok", "expiresAt": 123}})
+        tok = core.parse_credentials(text)
+        self.assertEqual(tok.access_token, "tok")
+        self.assertEqual(tok.expires_at, 123)
+
+    def test_parse_missing_token(self):
+        self.assertIsNone(core.parse_credentials(_json.dumps({"claudeAiOauth": {}})))
+        self.assertIsNone(core.parse_credentials("not json"))
+        self.assertIsNone(core.parse_credentials(""))
+
+    def test_is_token_expired(self):
+        # expires_at in ms; buffer 60s
+        self.assertTrue(core.is_token_expired(1000, now_ms=1000))         # equal -> expired
+        self.assertTrue(core.is_token_expired(1000, now_ms=950, buffer_ms=60_000))  # within buffer
+        self.assertFalse(core.is_token_expired(1_000_000, now_ms=0))      # far future
+        self.assertTrue(core.is_token_expired(None, now_ms=0))            # unknown -> treat expired
+
+
 if __name__ == "__main__":
     unittest.main()
