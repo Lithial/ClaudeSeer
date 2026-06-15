@@ -230,3 +230,12 @@ def is_token_expired(expires_at, now_ms: float, buffer_ms: int = 60_000) -> bool
     if expires_at is None:
         return True
     return now_ms + buffer_ms >= float(expires_at)
+
+
+def is_stale(fetched_at: float, now_ts: float, ttl: int = API_TTL) -> bool:
+    return (now_ts - fetched_at) > ttl
+
+
+def next_poll_in(fetched_at: float, now_ts: float, ttl: int = API_TTL, backoff_until: float = 0.0) -> int:
+    target = max(fetched_at + ttl, backoff_until)
+    return max(0, int(round(target - now_ts)))

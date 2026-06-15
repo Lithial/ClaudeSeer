@@ -169,5 +169,20 @@ class TestCredentials(unittest.TestCase):
         self.assertTrue(core.is_token_expired(None, now_ms=0))            # unknown -> treat expired
 
 
+class TestCacheTiming(unittest.TestCase):
+    def test_is_stale(self):
+        self.assertFalse(core.is_stale(fetched_at=1000, now_ts=1100, ttl=180))
+        self.assertFalse(core.is_stale(fetched_at=1000, now_ts=1180, ttl=180))
+        self.assertTrue(core.is_stale(fetched_at=1000, now_ts=1181, ttl=180))
+
+    def test_next_poll_in_normal(self):
+        self.assertEqual(core.next_poll_in(fetched_at=1000, now_ts=1100, ttl=180), 80)
+        self.assertEqual(core.next_poll_in(fetched_at=1000, now_ts=1300, ttl=180), 0)
+
+    def test_next_poll_in_respects_backoff(self):
+        # backoff_until later than fetched_at+ttl
+        self.assertEqual(core.next_poll_in(fetched_at=1000, now_ts=1100, ttl=180, backoff_until=1500), 400)
+
+
 if __name__ == "__main__":
     unittest.main()
