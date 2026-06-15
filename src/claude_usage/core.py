@@ -31,7 +31,8 @@ class Severity(enum.Enum):
     CRIT = "crit"
 
 
-_COLORS = {Severity.OK: "green", Severity.WARN: "orange", Severity.CRIT: "red"}
+# light,dark color pairs (SwiftBar: first=light menu bar, second=dark) — legible in both appearances
+_COLORS = {Severity.OK: "#1a7f37,#3fb950", Severity.WARN: "#9a6700,#d29922", Severity.CRIT: "#cf222e,#ff7b72"}
 
 
 def severity(util: float) -> Severity:

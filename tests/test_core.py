@@ -26,9 +26,16 @@ class TestSeverity(unittest.TestCase):
         self.assertEqual(core.severity(100), core.Severity.CRIT)
 
     def test_color_for(self):
-        self.assertEqual(core.color_for(core.Severity.OK), "green")
-        self.assertEqual(core.color_for(core.Severity.WARN), "orange")
-        self.assertEqual(core.color_for(core.Severity.CRIT), "red")
+        ok = core.color_for(core.Severity.OK)
+        warn = core.color_for(core.Severity.WARN)
+        crit = core.color_for(core.Severity.CRIT)
+        # distinct color per severity
+        self.assertEqual(len({ok, warn, crit}), 3)
+        # each severity provides a light,dark hex pair so it stays legible in both menu-bar appearances
+        for spec in (ok, warn, crit):
+            light, sep, dark = spec.partition(",")
+            self.assertEqual(sep, ",", "expected a light,dark color pair")
+            self.assertTrue(light.startswith("#") and dark.startswith("#"))
 
 
 class TestCountdown(unittest.TestCase):
@@ -192,16 +199,16 @@ class TestBuildBar(unittest.TestCase):
 
     def test_ok_uses_hotter_window_color(self):
         self.assertEqual(core.build_bar(self.API, "ok", stale=False),
-                         "◔ 5h 33% · 7d 13% | color=green")
+                         f"◔ 5h 33% · 7d 13% | color={core.color_for(core.Severity.OK)}")
 
     def test_crit_when_either_window_hot(self):
         api = {"five_hour": {"utilization": 90.0}, "seven_day": {"utilization": 5.0}}
         self.assertEqual(core.build_bar(api, "ok", stale=False),
-                         "◔ 5h 90% · 7d 5% | color=red")
+                         f"◔ 5h 90% · 7d 5% | color={core.color_for(core.Severity.CRIT)}")
 
     def test_stale_marker(self):
         self.assertEqual(core.build_bar(self.API, "ok", stale=True),
-                         "◔ 5h 33% · 7d 13% ⚠︎ | color=green")
+                         f"◔ 5h 33% · 7d 13% ⚠︎ | color={core.color_for(core.Severity.OK)}")
 
     def test_no_token(self):
         self.assertEqual(core.build_bar(None, "no_token", stale=False), "◔ — | color=gray")
