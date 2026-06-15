@@ -67,5 +67,38 @@ class TestFormatting(unittest.TestCase):
         self.assertEqual(core.short_model("custom"), "custom")
 
 
+class TestParseUsageLine(unittest.TestCase):
+    def _assistant(self, ts, model="claude-opus-4-8"):
+        return {
+            "type": "assistant",
+            "timestamp": ts,
+            "message": {"model": model, "usage": {
+                "input_tokens": 6, "output_tokens": 122,
+                "cache_creation_input_tokens": 3978, "cache_read_input_tokens": 27025}},
+        }
+
+    def test_parses_assistant_line(self):
+        date, model, u = core.parse_usage_line(self._assistant("2026-06-09T12:00:00Z"))
+        self.assertEqual(model, "claude-opus-4-8")
+        self.assertEqual(u, {"in": 6, "out": 122, "cache_w": 3978, "cache_r": 27025})
+        self.assertEqual(len(date), 10)  # YYYY-MM-DD
+
+    def test_skips_non_assistant(self):
+        self.assertIsNone(core.parse_usage_line({"type": "user", "message": {}}))
+
+    def test_skips_missing_usage(self):
+        self.assertIsNone(core.parse_usage_line({"type": "assistant", "timestamp": "2026-06-09T12:00:00Z", "message": {"model": "x"}}))
+
+    def test_skips_malformed(self):
+        self.assertIsNone(core.parse_usage_line("not a dict"))
+        self.assertIsNone(core.parse_usage_line({"type": "assistant"}))
+
+    def test_window_dates_descending_and_inclusive(self):
+        now = datetime(2026, 6, 9, 12, 0, 0, tzinfo=timezone.utc)
+        dates = core.window_dates(now, days=7)
+        self.assertEqual(len(dates), 7)
+        self.assertEqual(dates[0], core.today_str(now))
+
+
 if __name__ == "__main__":
     unittest.main()

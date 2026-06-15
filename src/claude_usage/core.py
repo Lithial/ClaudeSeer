@@ -98,3 +98,38 @@ def short_model(model: str) -> str:
     if head and tail.isdigit() and len(tail) == 8:  # strip trailing -YYYYMMDD
         s = head
     return s
+
+
+def parse_usage_line(obj) -> Optional[tuple]:
+    """Return (date 'YYYY-MM-DD' local, model, normalized-usage) for an assistant
+    line that carries token usage; otherwise None."""
+    if not isinstance(obj, dict) or obj.get("type") != "assistant":
+        return None
+    msg = obj.get("message")
+    if not isinstance(msg, dict):
+        return None
+    usage = msg.get("usage")
+    if not isinstance(usage, dict):
+        return None
+    dt = parse_iso(obj.get("timestamp"))
+    if dt is None:
+        return None
+    date = dt.astimezone().strftime("%Y-%m-%d")  # bucket by LOCAL calendar day
+    model = msg.get("model") or "unknown"
+    u = {
+        "in": int(usage.get("input_tokens", 0) or 0),
+        "out": int(usage.get("output_tokens", 0) or 0),
+        "cache_w": int(usage.get("cache_creation_input_tokens", 0) or 0),
+        "cache_r": int(usage.get("cache_read_input_tokens", 0) or 0),
+    }
+    return (date, model, u)
+
+
+def window_dates(now: datetime, days: int = BURN_WINDOW_DAYS) -> list:
+    """Local 'YYYY-MM-DD' strings for today and the previous days-1 (descending)."""
+    local = now.astimezone()
+    return [(local - timedelta(days=i)).strftime("%Y-%m-%d") for i in range(days)]
+
+
+def today_str(now: datetime) -> str:
+    return now.astimezone().strftime("%Y-%m-%d")
