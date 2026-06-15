@@ -1,6 +1,8 @@
 """Pure logic for the Claude Code usage menu bar. No IO."""
 from __future__ import annotations
 
+import enum
+
 # ---- Config ----
 WARN = 50.0          # utilization % -> amber
 CRIT = 80.0          # utilization % -> red
@@ -16,3 +18,24 @@ _TOKEN_KEYS = ("in", "out", "cache_w", "cache_r")
 def total_tokens(u: dict) -> int:
     """Sum a normalized usage dict (keys: in, out, cache_w, cache_r)."""
     return sum(int(u.get(k, 0) or 0) for k in _TOKEN_KEYS)
+
+
+class Severity(enum.Enum):
+    OK = "ok"
+    WARN = "warn"
+    CRIT = "crit"
+
+
+_COLORS = {Severity.OK: "green", Severity.WARN: "orange", Severity.CRIT: "red"}
+
+
+def severity(util: float) -> Severity:
+    if util >= CRIT:
+        return Severity.CRIT
+    if util >= WARN:
+        return Severity.WARN
+    return Severity.OK
+
+
+def color_for(sev: Severity) -> str:
+    return _COLORS[sev]

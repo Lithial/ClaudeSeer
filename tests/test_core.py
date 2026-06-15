@@ -15,5 +15,20 @@ class TestTotalTokens(unittest.TestCase):
         self.assertEqual(core.total_tokens({}), 0)
 
 
+class TestSeverity(unittest.TestCase):
+    def test_thresholds(self):
+        self.assertEqual(core.severity(0), core.Severity.OK)
+        self.assertEqual(core.severity(49.9), core.Severity.OK)
+        self.assertEqual(core.severity(50), core.Severity.WARN)
+        self.assertEqual(core.severity(79.9), core.Severity.WARN)
+        self.assertEqual(core.severity(80), core.Severity.CRIT)
+        self.assertEqual(core.severity(100), core.Severity.CRIT)
+
+    def test_color_for(self):
+        self.assertEqual(core.color_for(core.Severity.OK), "green")
+        self.assertEqual(core.color_for(core.Severity.WARN), "orange")
+        self.assertEqual(core.color_for(core.Severity.CRIT), "red")
+
+
 if __name__ == "__main__":
     unittest.main()
