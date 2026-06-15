@@ -998,8 +998,11 @@ class TestComputeBurn(unittest.TestCase):
         ])
         per_file, cache = cio.compute_burn([p], {})
         daily = per_file[str(p)]
-        self.assertIn("2026-06-09", daily)
-        self.assertEqual(daily["2026-06-09"]["claude-opus-4-8"],
+        # Bucketed by LOCAL calendar day; derive the key the same way core does
+        # so the assertion is timezone-independent (UTC noon shifts day at UTC+12).
+        day = cio.core.parse_iso("2026-06-09T12:00:00Z").astimezone().strftime("%Y-%m-%d")
+        self.assertIn(day, daily)
+        self.assertEqual(daily[day]["claude-opus-4-8"],
                          {"in": 10, "out": 20, "cache_w": 0, "cache_r": 100})
         self.assertEqual(cache[str(p)]["size"], p.stat().st_size)
 
