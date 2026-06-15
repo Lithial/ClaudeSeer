@@ -1,5 +1,6 @@
 import sys, unittest
 from pathlib import Path
+from datetime import datetime, timezone
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 from claude_usage import core
@@ -28,6 +29,29 @@ class TestSeverity(unittest.TestCase):
         self.assertEqual(core.color_for(core.Severity.OK), "green")
         self.assertEqual(core.color_for(core.Severity.WARN), "orange")
         self.assertEqual(core.color_for(core.Severity.CRIT), "red")
+
+
+class TestCountdown(unittest.TestCase):
+    def setUp(self):
+        self.now = datetime(2026, 4, 11, 5, 0, 0, tzinfo=timezone.utc)
+
+    def test_future_hours_minutes(self):
+        self.assertEqual(core.format_countdown("2026-04-11T07:14:00+00:00", self.now), "2h14m")
+
+    def test_future_days(self):
+        self.assertEqual(core.format_countdown("2026-04-17T08:00:00+00:00", self.now), "6d03h")
+
+    def test_minutes_only(self):
+        self.assertEqual(core.format_countdown("2026-04-11T05:09:00+00:00", self.now), "9m")
+
+    def test_past_is_now(self):
+        self.assertEqual(core.format_countdown("2026-04-11T04:00:00+00:00", self.now), "now")
+
+    def test_microseconds_and_z(self):
+        self.assertEqual(core.format_countdown("2026-04-11T07:00:00.528743Z", self.now), "2h00m")
+
+    def test_unparseable(self):
+        self.assertEqual(core.format_countdown("garbage", self.now), "?")
 
 
 if __name__ == "__main__":

@@ -2,6 +2,9 @@
 from __future__ import annotations
 
 import enum
+import re
+from datetime import datetime, timezone, timedelta
+from typing import Optional
 
 # ---- Config ----
 WARN = 50.0          # utilization % -> amber
@@ -39,3 +42,42 @@ def severity(util: float) -> Severity:
 
 def color_for(sev: Severity) -> str:
     return _COLORS[sev]
+
+
+_FRAC = re.compile(r"\.(\d+)")
+
+
+def parse_iso(ts: str) -> Optional[datetime]:
+    """Parse an ISO-8601 timestamp robustly across Python 3.9+. Returns aware UTC-able dt or None."""
+    if not isinstance(ts, str):
+        return None
+    s = ts.strip()
+    if s.endswith("Z"):
+        s = s[:-1] + "+00:00"
+    m = _FRAC.search(s)
+    if m and len(m.group(1)) > 6:  # datetime supports at most microseconds
+        s = s[: m.start() + 7] + s[m.start() + 1 + len(m.group(1)) :]
+    try:
+        dt = datetime.fromisoformat(s)
+    except ValueError:
+        return None
+    if dt.tzinfo is None:
+        dt = dt.replace(tzinfo=timezone.utc)
+    return dt
+
+
+def format_countdown(resets_at: str, now: datetime) -> str:
+    dt = parse_iso(resets_at)
+    if dt is None:
+        return "?"
+    secs = int((dt - now).total_seconds())
+    if secs <= 0:
+        return "now"
+    days, rem = divmod(secs, 86400)
+    hours, rem = divmod(rem, 3600)
+    mins = rem // 60
+    if days > 0:
+        return f"{days}d{hours:02d}h"
+    if hours > 0:
+        return f"{hours}h{mins:02d}m"
+    return f"{mins}m"
